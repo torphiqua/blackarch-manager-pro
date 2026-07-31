@@ -39,6 +39,9 @@ pip install PyQt6
 # 3. Uygulamayı başlatın
 python main.py
 
+```
+## 📸 Ekran Görüntüleri
+
 <img width="1201" height="777" alt="1" src="https://github.com/user-attachments/assets/d5bd5c70-a694-434a-8779-31ac7d1874a8" />
 
 <img width="1199" height="992" alt="resim" src="https://github.com/user-attachments/assets/1c2405b0-5245-4297-a1a0-a6a5c7d0bf27" />
