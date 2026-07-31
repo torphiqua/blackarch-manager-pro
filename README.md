@@ -77,11 +77,8 @@ python main.py
 ```
 ## 📸 Ekran Görüntüleri
 
-<img width="1201" height="777" alt="1" src="https://github.com/user-attachments/assets/d5bd5c70-a694-434a-8779-31ac7d1874a8" />
+<img width="1300" height="847" alt="resim" src="https://github.com/user-attachments/assets/61da0ad7-def1-49d2-9131-56951f027402" />
 
-<img width="1199" height="992" alt="resim" src="https://github.com/user-attachments/assets/1c2405b0-5245-4297-a1a0-a6a5c7d0bf27" />
-
-<img width="1199" height="992" alt="resim" src="https://github.com/user-attachments/assets/e6233e0d-0f89-4cc2-a33a-d9164faaca63" />
 
 
 
