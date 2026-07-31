@@ -39,6 +39,41 @@ pip install PyQt6
 # 3. Uygulamayı başlatın
 python main.py
 
+---------------------------------------------------------------------------------------------------------------------
+# 🐉 BlackArch Manager Pro - Ultimate Edition
+
+*A modern, smart, and PyQt6-based desktop manager for searching, exploring, installing, and managing BlackArch Linux penetration testing tools!*
+
+### ✨ Key Features
+* **🔍 Smart Search & Filtering:** Search across 2800+ tools by name or description; instantly filter installed tools, favorites, and recently launched apps.
+* **🌙 Light / Dark Theme:** Eye-friendly UI with an instant theme toggle (`Ctrl+T`).
+* **📦 Live Logs & Safe Installation:** Seamless integration with `pkexec` and `pacman` displaying real-time terminal outputs without freezing the GUI.
+* **⚡ Category-Based Batch Installation:** Install all missing penetration testing tools in a selected category with a single click.
+* **🚀 One-Click System Upgrade:** Run `pacman -Syu` directly through the GUI to update your entire Arch/BlackArch system and repositories.
+* **💾 Profile Export / Import:** Backup your custom tool arsenal as a JSON file and restore it effortlessly on another machine.
+* **🔗 Desktop Shortcuts:** Easily generate `.desktop` application shortcuts for your frequently used tools.
+* **⌨️ Keyboard Shortcuts:** Navigate faster without a mouse using shortcuts like `Ctrl+F` (Search), `Ctrl+I` (Install), `Ctrl+R` (Remove), and `F5` (Refresh).
+
+### 🚀 Installation & Usage
+
+#### Requirements
+* Arch Linux or BlackArch Linux based system
+* Python 3.10+ & `pacman` package manager
+* `pkexec` (Polkit) for authentication
+
+#### Quick Install via Terminal
+```bash
+# 1. Clone the repository
+git clone [https://github.com/KULLANICI_ADIN/blackarch-manager-pro.git](https://github.com/KULLANICI_ADIN/blackarch-manager-pro.git)
+cd blackarch-manager-pro
+
+# 2. Create virtual environment & install PyQt6
+python -m venv venv
+source venv/bin/activate
+pip install PyQt6
+
+# 3. Launch the application
+python main.py
 ```
 ## 📸 Ekran Görüntüleri
 
