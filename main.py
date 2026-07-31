@@ -1,17 +1,15 @@
 import sys
 import os
 import subprocess
+import json
 from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
-    QListWidget, QLineEdit, QTextBrowser, QPushButton, QLabel, QSplitter, QProgressBar, QListWidgetItem
+    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
+    QComboBox, QLabel, QTextBrowser, QProgressBar, QSplitter, QListWidget,
+    QFileDialog
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSettings, QProcess
-from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
-    QListWidget, QLineEdit, QTextBrowser, QPushButton, QLabel, QSplitter, 
-    QProgressBar, QListWidgetItem, QTableWidget, QTableWidgetItem, QHeaderView, QComboBox
-)
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QKeySequence, QShortcut
 
 class BlackArchLoader(QThread):
     tools_loaded = pyqtSignal(list, set)
@@ -123,53 +121,89 @@ class BlackArchManager(QMainWindow):
 
     def init_ui(self):
         self.setWindowTitle("BlackArch Manager Pro - Ultimate Edition")
-        self.resize(1200, 750)
+        self.resize(1300, 820)  # Pencereyi daha rahat ve ferah bir varsayılan boyuta aldık
         
+        # --- GENEL YAZI FONTLARINI BÜYÜTÜYORUZ ---
+        font_main = self.font()
+        font_main.setPointSize(11)  # Varsayılan 9-10pt yerine 11pt
+        self.setFont(font_main)
+
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
+        main_layout.setContentsMargins(12, 12, 12, 12)  # Kenar boşluklarını ferahlattık
+        main_layout.setSpacing(10)
 
-        # ÜST PANEL: Arama, Filtreler, Temizle ve Tema Butonu
+        # ÜST PANEL: Arama, Filtreler, Sistem Güncelle, Yedekleme ve Tema Butonları
         top_layout = QHBoxLayout()
         
         self.search_scope = QComboBox()
         self.search_scope.addItems(["Her Yerde Ara", "Sadece Araç Adında Ara"])
+        self.search_scope.setMinimumHeight(36)
+        self.search_scope.setStyleSheet("font-size: 13px; font-weight: bold; padding: 4px 8px;")
         self.search_scope.currentIndexChanged.connect(lambda: self.filter_tools())
         top_layout.addWidget(self.search_scope)
         
         self.search_box = QLineEdit()
-        self.search_box.setPlaceholderText("Araç adı veya açıklamada arayın...")
+        self.search_box.setPlaceholderText("Araç adı veya açıklamada arayın (Ctrl+F)...")
+        self.search_box.setMinimumHeight(36)
+        self.search_box.setStyleSheet("font-size: 13px; padding: 6px 10px;")
         self.search_box.textChanged.connect(lambda: self.filter_tools())
         top_layout.addWidget(self.search_box)
         
         self.clear_btn = QPushButton("X")
-        self.clear_btn.setFixedWidth(30)
-        self.clear_btn.setStyleSheet("background-color: #30363d; color: white; font-weight: bold;")
+        self.clear_btn.setFixedSize(36, 36)
+        self.clear_btn.setStyleSheet("background-color: #30363d; color: white; font-weight: bold; font-size: 14px;")
         self.clear_btn.clicked.connect(self.clear_search_filters)
         top_layout.addWidget(self.clear_btn)
         
         self.status_filter = QComboBox()
         self.status_filter.addItems(["Tüm Durumlar", "Sadece Kurulu Olanlar", "Kurulu Olmayanlar"])
+        self.status_filter.setMinimumHeight(36)
+        self.status_filter.setStyleSheet("font-size: 13px; font-weight: bold; padding: 4px 8px;")
         self.status_filter.currentIndexChanged.connect(lambda: self.filter_tools())
         top_layout.addWidget(self.status_filter)
 
+        # 16. MADDE: Sistemi Güncelle Butonu
+        self.sys_up_btn = QPushButton("🚀 Sistemi Güncelle")
+        self.sys_up_btn.setToolTip("pacman -Syu ile tüm sistemi ve depoları günceller")
+        self.sys_up_btn.setMinimumHeight(36)
+        self.sys_up_btn.setStyleSheet("background-color: #238636; color: white; font-weight: bold; font-size: 12px; border-radius: 4px; padding: 4px 12px;")
+        self.sys_up_btn.clicked.connect(self.system_upgrade)
+        top_layout.addWidget(self.sys_up_btn)
+
+        # 18. MADDE: Profil Yedekle / Yükle Butonları
+        self.export_btn = QPushButton("💾 Dışa Aktar")
+        self.export_btn.setMinimumHeight(36)
+        self.export_btn.setStyleSheet("font-size: 12px; font-weight: bold; padding: 4px 10px;")
+        self.export_btn.clicked.connect(self.export_installed_profile)
+        top_layout.addWidget(self.export_btn)
+
+        self.import_btn = QPushButton("📂 İçe Aktar")
+        self.import_btn.setMinimumHeight(36)
+        self.import_btn.setStyleSheet("font-size: 12px; font-weight: bold; padding: 4px 10px;")
+        self.import_btn.clicked.connect(self.import_installed_profile)
+        top_layout.addWidget(self.import_btn)
+
         self.theme_btn = QPushButton("🌙/☀️")
-        self.theme_btn.setToolTip("Aydınlık / Karanlık Tema Arasında Geçiş Yap")
-        self.theme_btn.setFixedWidth(50)
-        self.theme_btn.setStyleSheet("background-color: #21262d; color: #58a6ff; font-weight: bold; border-radius: 4px;")
+        self.theme_btn.setToolTip("Aydınlık / Karanlık Tema (Ctrl+T)")
+        self.theme_btn.setFixedSize(45, 36)
+        self.theme_btn.setStyleSheet("background-color: #21262d; color: #58a6ff; font-weight: bold; font-size: 14px; border-radius: 4px;")
         self.theme_btn.clicked.connect(self.toggle_theme)
         top_layout.addWidget(self.theme_btn)
         
         main_layout.addLayout(top_layout)
 
-        # ORTA BÖLÜM: Üçlü Splitter
+        # ORTA BÖLÜM: Üçlü Splitter (Alanları Genişlettik)
         main_splitter = QSplitter(Qt.Orientation.Horizontal)
 
         self.category_list = QListWidget()
-        self.category_list.setMinimumWidth(220)
+        self.category_list.setMinimumWidth(230)
+        self.category_list.setStyleSheet("font-size: 13px; padding: 6px;")
         self.category_list.itemClicked.connect(lambda item: self.filter_tools())
         main_splitter.addWidget(self.category_list)
 
+        # --- ARAÇ TABLOSUNU VE FONTLARINI FERAH HALE GETİRİYORUZ ---
         self.tool_table = QTableWidget()
         self.tool_table.setColumnCount(3)
         self.tool_table.setHorizontalHeaderLabels(["Araç Adı", "Kategori", "Durum"])
@@ -177,67 +211,93 @@ class BlackArchManager(QMainWindow):
         self.tool_table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
         self.tool_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.tool_table.verticalHeader().setVisible(False)
+        
+        # Tablodaki yazı boyutlarını ve satır yüksekliklerini büyüttük
+        self.tool_table.setStyleSheet("QTableWidget { font-size: 13px; } QHeaderView::section { font-size: 13px; font-weight: bold; padding: 8px; }")
+        self.tool_table.verticalHeader().setDefaultSectionSize(32) # Satır yüksekliği arttı (sıkışıklık bitti)
+        
         self.tool_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tool_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.tool_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         self.tool_table.currentCellChanged.connect(self.display_tool_details)
         main_splitter.addWidget(self.tool_table)
 
-        # SAĞ PANEL: Detay Kutusu ve Yan Yana Butonlar
+        # SAĞ PANEL: Detay Kutusu ve Butonlar
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
         right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(8)
         
         self.desc_browser = QTextBrowser()
-        self.desc_browser.setStyleSheet("border: 1px solid #30363d; border-radius: 4px;")
+        self.desc_browser.setStyleSheet("border: 1px solid #30363d; border-radius: 4px; font-size: 13px;")
         right_layout.addWidget(self.desc_browser)
 
         # 1. Satır Butonlar: Kur/Kaldır ve Aracı Başlat yan yana
         row1_layout = QHBoxLayout()
         self.install_btn = QPushButton("Tek Tıkla Kur (Pacman)")
+        self.install_btn.setMinimumHeight(38)
+        self.install_btn.setStyleSheet("font-size: 13px; font-weight: bold;")
         self.install_btn.clicked.connect(self.run_pacman_action)
         self.install_btn.hide()
         row1_layout.addWidget(self.install_btn)
 
         self.launch_btn = QPushButton("Aracı Başlat")
+        self.launch_btn.setMinimumHeight(38)
+        self.launch_btn.setStyleSheet("font-size: 13px; font-weight: bold;")
         self.launch_btn.clicked.connect(self.run_tool_process)
         self.launch_btn.hide()
         row1_layout.addWidget(self.launch_btn)
         right_layout.addLayout(row1_layout)
 
-        # 2. Satır Butonlar: Favoriye Ekle ve Kategoriyi Kur yan yana
+        # 2. Satır Butonlar: Favoriye Ekle ve Masaüstü Kısayolu Ekle
         row2_layout = QHBoxLayout()
         self.fav_btn = QPushButton("☆ Favorilere Ekle")
+        self.fav_btn.setMinimumHeight(36)
+        self.fav_btn.setStyleSheet("font-size: 12px; font-weight: bold;")
         self.fav_btn.clicked.connect(self.toggle_favorite)
         self.fav_btn.hide()
         row2_layout.addWidget(self.fav_btn)
 
-        self.install_cat_btn = QPushButton("Kategoriyi Kur")
-        self.install_cat_btn.setStyleSheet("background-color: #1f6feb; color: white; padding: 8px; font-weight: bold; border-radius: 4px;")
-        self.install_cat_btn.clicked.connect(self.install_category_tools)
-        row2_layout.addWidget(self.install_cat_btn)
+        self.shortcut_btn = QPushButton("🔗 Masaüstüne Ekle")
+        self.shortcut_btn.setMinimumHeight(36)
+        self.shortcut_btn.setStyleSheet("font-size: 12px; font-weight: bold;")
+        self.shortcut_btn.clicked.connect(self.create_desktop_shortcut)
+        self.shortcut_btn.hide()
+        row2_layout.addWidget(self.shortcut_btn)
         right_layout.addLayout(row2_layout)
+
+        # 3. Satır Butonlar: Kategori Bazlı Kur Butonu
+        self.install_cat_btn = QPushButton("Seçili Kategorideki Eksikleri Kur")
+        self.install_cat_btn.setMinimumHeight(38)
+        self.install_cat_btn.setStyleSheet("background-color: #1f6feb; color: white; padding: 8px; font-weight: bold; font-size: 13px; border-radius: 4px;")
+        self.install_cat_btn.clicked.connect(self.install_category_tools)
+        right_layout.addWidget(self.install_cat_btn)
         
         main_splitter.addWidget(right_widget)
-        main_splitter.setSizes([220, 580, 400])
-        main_layout.addWidget(main_splitter)
+        # Orta alanı (araç listesini) daha geniş tuttuk [230, 620, 450]
+        main_splitter.setSizes([230, 620, 450])
+        main_layout.addWidget(main_splitter, 1) # '1' parametresi dikeyde tüm boşluğu splitter'ın almasını sağlar
 
-        # ALT PANEL: Canlı Pacman Log Ekranı
+        # --- ALT PANEL: GEREKSİZ BOŞ ALAN KÜÇÜLTÜLDÜ (70px'e Çekildi) ---
         self.log_browser = QTextBrowser()
-        self.log_browser.setStyleSheet("background-color: #010409; color: #58a6ff; font-family: 'Courier New', monospace; font-size: 11px;")
-        self.log_browser.setMaximumHeight(110)
-        self.log_browser.setPlaceholderText(">> Pacman komut çıktıları ve canlı loglar burada görüntülenecek...")
+        self.log_browser.setStyleSheet("background-color: #010409; color: #58a6ff; font-family: 'Courier New', monospace; font-size: 12px; border: 1px solid #30363d; border-radius: 4px;")
+        self.log_browser.setMaximumHeight(70) # Önceki 110-150px yerine kibar 70px
+        self.log_browser.setPlaceholderText(">> Pacman log çıktıları burada görüntülenecek...")
         main_layout.addWidget(self.log_browser)
 
         # EN ALT: İlerleme Çubuğu ve Durum Etiketi
         bottom_layout = QHBoxLayout()
         self.status_label = QLabel("Araç veritabanı yükleniyor...")
+        self.status_label.setStyleSheet("font-size: 12px; font-weight: bold;")
         bottom_layout.addWidget(self.status_label)
         
         self.progress_bar = QProgressBar()
         self.progress_bar.setMaximumWidth(200)
         bottom_layout.addWidget(self.progress_bar)
         main_layout.addLayout(bottom_layout)
+
+        # --- 20. MADDE: Klavye Kısayollarını Başlat ---
+        self.setup_shortcuts()
 
     def start_loading_tools(self):
         self.progress_bar.setRange(0, 0)
@@ -345,79 +405,73 @@ class BlackArchManager(QMainWindow):
 
     
 
-    def filter_tools(self, item=None):
-        selected_item = self.category_list.currentItem()
+    def filter_tools(self):
+        search_text = self.search_box.text().lower().strip()
+        scope_idx = self.search_scope.currentIndex()
+        status_idx = self.status_filter.currentIndex()
         
-        if selected_item:
-            raw_text = selected_item.text().strip()
-            selected_cat = raw_text.split(" (")[0].strip().lower()
-        else:
-            selected_cat = "tüm kategoriler"
-        
-        search_query = self.search_box.text().strip().lower()
-        
-        # QComboBox indekslerini güvenli şekilde okuyalım
-        scope_idx = self.search_scope.currentIndex() if hasattr(self, "search_scope") else 0
-        status_idx = self.status_filter.currentIndex() if hasattr(self, "status_filter") else 0
+        selected_category = ""
+        current_cat_item = self.category_list.currentItem()
+        if current_cat_item:
+            selected_category = current_cat_item.text().split(" ")[0].strip()
 
-        filtered_tools = []
+        filtered = []
         for tool in self.tool_database:
-            tool_cat = tool.get("category", "").strip().lower()
-            tool_name = tool.get("name", "").lower()
-            tool_desc = tool.get("desc", "").lower()
-            is_inst = tool["name"] in self.installed_tools
-            
-            # --- Kategori & Özel Sekme Kontrolü ---
-            if selected_cat == "tüm kategoriler":
-                match_cat = True
-            elif selected_cat == "★ favorilerim":
-                match_cat = tool["name"] in self.favorite_tools
-            elif selected_cat == "⏱ son başlatılanlar":
-                match_cat = tool["name"] in self.recent_tools
-            else:
-                match_cat = (selected_cat == tool_cat)
+            # 1. Kategori Filtresi
+            if selected_category and not selected_category.startswith("Tüm") and tool["category"] != selected_category:
+                continue
                 
-            # --- 12. MADDE: Arama Kapsamı Kontrolü ---
-            if scope_idx == 1:  # Sadece Araç Adında Ara
-                match_search = (search_query in tool_name)
-            else:               # Her Yerde Ara (Ad + Açıklama)
-                match_search = (search_query in tool_name or search_query in tool_desc)
+            # 2. Durum Filtresi
+            is_installed = tool["name"] in self.installed_tools
+            if status_idx == 1 and not is_installed:
+                continue
+            elif status_idx == 2 and is_installed:
+                continue
                 
-            # --- 11. MADDE: Kurulu / Eksik Durum Filtresi ---
-            if status_idx == 1:    # Sadece Kurulu Olanlar
-                match_status = is_inst
-            elif status_idx == 2:  # Kurulu Olmayanlar
-                match_status = not is_inst
-            else:                  # Tüm Durumlar
-                match_status = True
-            
-            if match_cat and match_search and match_status:
-                filtered_tools.append(tool)
+            # 3. Arama Filtresi
+            if search_text:
+                if scope_idx == 1: # Sadece Araç Adında
+                    if search_text not in tool["name"].lower():
+                        continue
+                else: # Her Yerde (Ad + Açıklama)
+                    if search_text not in tool["name"].lower() and search_text not in tool["desc"].lower():
+                        continue
+                        
+            filtered.append(tool)
 
-        # --- ÇEKİRDEK DÖKÜLMESİNİ ÖNLEME: Sinyalleri geçici blokla ---
-        self.tool_table.blockSignals(True)
-        self.tool_table.clearContents()
-        self.tool_table.setRowCount(len(filtered_tools))
+        # --- TABLOYU FERAH VE BÜYÜK FONTLARLA DOLDURUYORUZ ---
+        self.tool_table.setRowCount(0)
+        self.tool_table.setRowCount(len(filtered))
         
-        for row_idx, tool in enumerate(filtered_tools):
+        for row, tool in enumerate(filtered):
             name_item = QTableWidgetItem(tool["name"])
-            cat_item = QTableWidgetItem(tool["category"])
+            name_item.setFont(self.font())  # Büyüttüğümüz 11pt ana fontu uygula
             
-            is_inst = tool["name"] in self.installed_tools
-            status_text = "● Kurulu" if is_inst else "○ Kurulu Değil"
+            cat_item = QTableWidgetItem(tool["category"])
+            cat_item.setFont(self.font())
+            
+            is_installed = tool["name"] in self.installed_tools
+            status_text = "● KURULU" if is_installed else "○ Kurulu Değil"
             status_item = QTableWidgetItem(status_text)
             
-            if is_inst:
-                status_item.setForeground(Qt.GlobalColor.green)
+            if is_installed:
+                status_item.setForeground(QColor("#3fb950"))  # Kuruluysa Yeşil
+                bold_font = self.font()
+                bold_font.setBold(True)
+                status_item.setFont(bold_font)
             else:
-                status_item.setForeground(Qt.GlobalColor.gray)
+                status_item.setForeground(QColor("#8b949e"))  # Değilse Gri
+                status_item.setFont(self.font())
+                
+            self.tool_table.setItem(row, 0, name_item)
+            self.tool_table.setItem(row, 1, cat_item)
+            self.tool_table.setItem(row, 2, status_item)
             
-            self.tool_table.setItem(row_idx, 0, name_item)
-            self.tool_table.setItem(row_idx, 1, cat_item)
-            self.tool_table.setItem(row_idx, 2, status_item)
+            # SATIR YÜKSEKLİĞİNİ 32PX YAP (Yazılar artık üst üste binmez, çok ferah durur!)
+            self.tool_table.setRowHeight(row, 32)
             
-        self.tool_table.blockSignals(False)
-        # -------------------------------------------------------------
+        self.status_label.setText(f"Toplam {len(self.tool_database)} araç yüklendi. ({len(self.installed_tools)} kurulu) - Listelenen: {len(filtered)}")
+
 
     def load_all_tools(self):
         self.filter_tools()
@@ -428,6 +482,8 @@ class BlackArchManager(QMainWindow):
             self.launch_btn.hide()
             if hasattr(self, "fav_btn"):
                 self.fav_btn.hide()
+            if hasattr(self, "shortcut_btn"):
+                self.shortcut_btn.hide()
             return
         
         name_item = self.tool_table.item(row, 0)
@@ -441,10 +497,14 @@ class BlackArchManager(QMainWindow):
             is_inst = tool_name in self.installed_tools
             status_text = "<font color='#3fb950'><b>● SİSTEMDE KURULU</b></font>" if is_inst else "<font color='#d29922'><b>○ KURULU DEĞİL</b></font>"
             
-            inst_ver, repo_ver, dl_size, inst_size = self.get_package_details(tool_name)
+            # --- PACMAN'DEN DETAYLI BİLGİLERİ VE RESMİ AÇIKLAMAYI ÇEK ---
+            inst_ver, repo_ver, dl_size, inst_size, real_desc, url = self.get_package_details(tool_name)
             ver_color = "#3fb950" if inst_ver == repo_ver and is_inst else "#e3b341"
             
-            # Aydınlık / Karanlık Tema Renklerini Otomatik Al
+            # Eğer Pacman'den uzun açıklama geldiyse onu kullan, gelmediyse veritabanındakini kullan
+            final_desc = real_desc if real_desc else tool_info.get("desc", "Açıklama bulunamadı.")
+            
+            # --- TEMA KONTROLÜ ---
             current_style = self.styleSheet() if self.styleSheet() else ""
             is_light = "background-color: #f6f8fa" in current_style
             
@@ -486,12 +546,15 @@ class BlackArchManager(QMainWindow):
                             <td><b>Depodaki Son Sürüm:</b> <font color='#1f6feb'>{repo_ver}</font></td>
                             <td><b>Disk Kurulum Boyutu:</b> <font color='{text_main}'>{inst_size}</font></td>
                         </tr>
+                        <tr>
+                            <td colspan="2" style="padding-top: 4px;"><b>Web Sitesi / URL:</b> <font color='#58a6ff'>{url}</font></td>
+                        </tr>
                     </table>
                 </div>
                 
-                <div style="background-color: {bg_code}; border: 1px solid {border_col}; border-radius: 6px; padding: 10px; margin-top: 10px;">
-                    <p style="color: {text_sub}; font-size: 11px; margin: 0 0 5px 0;"><b>// AÇIKLAMA</b></p>
-                    <p style="color: {text_main}; font-size: 13px; line-height: 1.4; margin: 0;">{tool_info['desc']}</p>
+                <div style="background-color: {bg_code}; border: 1px solid {border_col}; border-left: 3px solid #f8e3a1; border-radius: 6px; padding: 10px; margin-top: 10px;">
+                    <p style="color: #d29922; font-size: 11px; margin: 0 0 5px 0;"><b>// DETAYLI PAKET AÇIKLAMASI (PACMAN -Si)</b></p>
+                    <p style="color: {text_main}; font-size: 13px; line-height: 1.4; margin: 0;">{final_desc}</p>
                 </div>
 
                 <div style="background-color: {bg_card}; border-left: 3px solid #238636; padding: 10px; margin-top: 12px;">
@@ -513,7 +576,7 @@ class BlackArchManager(QMainWindow):
             """
             self.desc_browser.setHtml(html_content)
             
-            # Tüm Butonları Görünür Yap ve Renklerini Ayarla
+            # Tüm Butonları Görünür Yap ve Duruma Göre Renklerini Ayarla
             self.install_btn.show()
             self.install_cat_btn.show()
             if hasattr(self, "fav_btn"):
@@ -525,6 +588,9 @@ class BlackArchManager(QMainWindow):
                     self.fav_btn.setText("☆ Favorilere Ekle")
                     self.fav_btn.setStyleSheet("background-color: #6e7681; color: white; padding: 8px; font-weight: bold; border-radius: 4px;")
             
+            if hasattr(self, "shortcut_btn"):
+                self.shortcut_btn.show()
+
             if is_inst:
                 self.install_btn.setText("Kaldır (Pacman -R)")
                 self.install_btn.setStyleSheet("background-color: #da3633; color: white; padding: 8px; font-weight: bold; border-radius: 4px;")
@@ -696,40 +762,47 @@ class BlackArchManager(QMainWindow):
         except Exception as e:
             self.log_browser.append(f"\n>> [HATA] Araç başlatılamadı: {str(e)}")
 
-    def get_package_details(self, pkg_name):
-        installed_ver = "Kurulu Değil"
+    def get_package_details(self, tool_name):
+        inst_ver = "Kurulu Değil"
         repo_ver = "Bilinmiyor"
-        download_size = "Bilinmiyor"
-        installed_size = "Bilinmiyor"
+        dl_size = "Bilinmiyor"
+        inst_size = "Bilinmiyor"
+        real_desc = ""
+        url = "Bilinmiyor"
         
-        # 1. Kurulu versiyon ve boyutları oku (pacman -Qi)
         try:
-            res_qi = subprocess.run(["pacman", "-Qi", pkg_name], capture_output=True, text=True)
+            # 1. Kurulu sürüm bilgisi (-Qi)
+            cmd_qi = ["pacman", "-Qi", tool_name]
+            res_qi = subprocess.run(cmd_qi, capture_output=True, text=True)
             if res_qi.returncode == 0:
                 for line in res_qi.stdout.splitlines():
-                    if line.strip().startswith("Version") or line.strip().startswith("Sürüm"):
-                        installed_ver = line.split(":", 1)[1].strip()
-                    elif "Installed Size" in line or "Kurulu Boyut" in line:
-                        installed_size = line.split(":", 1)[1].strip()
-        except Exception:
-            pass
+                    if line.startswith("Version") or line.startswith("Sürüm"):
+                        inst_ver = line.split(":", 1)[1].strip()
+                    elif line.startswith("Description") or line.startswith("Açıklama"):
+                        real_desc = line.split(":", 1)[1].strip()
+                    elif line.startswith("URL"):
+                        url = line.split(":", 1)[1].strip()
 
-        # 2. Depodaki bilgileri oku (pacman -Si)
-        try:
-            res_si = subprocess.run(["pacman", "-Si", pkg_name], capture_output=True, text=True)
+            # 2. Depo bilgisi (-Si) (Kurulu değilse açıklamayı ve boyutları buradan alır)
+            cmd_si = ["pacman", "-Si", tool_name]
+            res_si = subprocess.run(cmd_si, capture_output=True, text=True)
             if res_si.returncode == 0:
                 for line in res_si.stdout.splitlines():
-                    if line.strip().startswith("Version") or line.strip().startswith("Sürüm"):
+                    if line.startswith("Version") or line.startswith("Sürüm"):
                         repo_ver = line.split(":", 1)[1].strip()
-                    elif "Download Size" in line or "İndirme Boyutu" in line:
-                        download_size = line.split(":", 1)[1].strip()
-                    elif "Installed Size" in line or "Kurulu Boyut" in line:
-                        if installed_size == "Bilinmiyor":
-                            installed_size = line.split(":", 1)[1].strip()
+                    elif line.startswith("Download Size") or line.startswith("İndirme Boyutu"):
+                        dl_size = line.split(":", 1)[1].strip()
+                    elif line.startswith("Installed Size") or line.startswith("Kurulu Boyut"):
+                        inst_size = line.split(":", 1)[1].strip()
+                    elif not real_desc and (line.startswith("Description") or line.startswith("Açıklama")):
+                        real_desc = line.split(":", 1)[1].strip()
+                    elif url == "Bilinmiyor" and line.startswith("URL"):
+                        url = line.split(":", 1)[1].strip()
+                        
         except Exception:
             pass
-
-        return installed_ver, repo_ver, download_size, installed_size
+            
+        return inst_ver, repo_ver, dl_size, inst_size, real_desc, url
 
     def install_category_tools(self):
         selected_item = self.category_list.currentItem()
@@ -794,6 +867,103 @@ class BlackArchManager(QMainWindow):
         self.display_tool_details(selected_row)
 
 
+    # =========================================================================
+    # --- IV. GRUP: SİSTEM, TERMİNAL VE KLAVYE ENTEGRASYONU (16-20. MADDELER) ---
+    # =========================================================================
+    def refresh_tools(self):
+        # F5 Kısayolu için: Araç listesini ve kurulu araçları yeniden yükler
+        self.status_label.setText("Araç veritabanı yenileniyor...")
+        self.load_tools()
+        self.filter_tools()
+        self.log_browser.append("\n>> [YENİLEME] Araç listesi ve durumlar başarıyla güncellendi.")
+        
+    def setup_shortcuts(self):
+        # 20. MADDE: Klavye Kısayolları
+        QShortcut(QKeySequence("Ctrl+F"), self, lambda: self.search_box.setFocus())
+        QShortcut(QKeySequence("Ctrl+T"), self, self.toggle_theme)
+        QShortcut(QKeySequence("F5"), self, self.refresh_tools)
+        QShortcut(QKeySequence("Ctrl+I"), self, self.run_pacman_action)
+
+    def system_upgrade(self):
+        # 16. MADDE: Tüm Sistemi ve BlackArch Depolarını Güncelle (pacman -Syu)
+        self.log_browser.clear()
+        self.log_browser.append(">> [SİSTEM] Genel sistem ve depo güncellemesi başlatılıyor (pacman -Syu)...\n")
+        
+        cmd = ["pkexec", "pacman", "-Syu", "--noconfirm"]
+        self.process = QProcess(self)
+        self.process.readyReadStandardOutput.connect(self.read_pacman_output)
+        self.process.readyReadStandardError.connect(self.read_pacman_output)
+        self.process.finished.connect(lambda code, status: self.on_pacman_finished(code, ["Sistem Güncellemesi"], "Genel Güncelleme"))
+        self.process.start(cmd[0], cmd[1:])
+
+    def create_desktop_shortcut(self):
+        # 17. MADDE: Seçili araç için masaüstü .desktop dosyası üret
+        selected_row = self.tool_table.currentRow()
+        if selected_row < 0:
+            return
+        tool_name = self.tool_table.item(selected_row, 0).text().strip()
+        
+        desktop_dir = os.path.expanduser("~/Desktop")
+        if not os.path.exists(desktop_dir):
+            desktop_dir = os.path.expanduser("~/Masaüstü")
+            
+        file_path = os.path.join(desktop_dir, f"{tool_name}.desktop")
+        
+        content = f"""[Desktop Entry]
+Name={tool_name}
+Comment=BlackArch Tool - {tool_name}
+Exec=bash -c "{tool_name} --help; exec bash"
+Icon=utilities-terminal
+Terminal=true
+Type=Application
+Categories=BlackArch;Security;
+"""
+        try:
+            with open(file_path, "w", encoding="utf-8") as f:
+                f.write(content)
+            os.chmod(file_path, 0o755)
+            self.log_browser.append(f"\n>> [KISAYOL] '{tool_name}' için masaüstü kısayolu oluşturuldu: {file_path}")
+        except Exception as e:
+            self.log_browser.append(f"\n>> [HATA] Kısayol oluşturulamadı: {str(e)}")
+
+    def export_installed_profile(self):
+        # 18. MADDE: Kurulu araç listesini yedekle (Export)
+        file_path, _ = QFileDialog.getSaveFileName(self, "Kurulu Araç Profilini Kaydet", os.path.expanduser("~"), "JSON Dosyaları (*.json)")
+        if not file_path:
+            return
+        try:
+            import json
+            with open(file_path, "w", encoding="utf-8") as f:
+                json.dump(list(self.installed_tools), f, indent=4)
+            self.log_browser.append(f"\n>> [YEDEK] Kurulu araç profili başarıyla kaydedildi: {file_path}")
+        except Exception as e:
+            self.log_browser.append(f"\n>> [HATA] Yedekleme başarısız: {str(e)}")
+
+    def import_installed_profile(self):
+        # 18. MADDE: Yedeklenen profildeki araçları topluca kur (Import)
+        file_path, _ = QFileDialog.getOpenFileName(self, "Araç Profilini Yükle", os.path.expanduser("~"), "JSON Dosyaları (*.json)")
+        if not file_path:
+            return
+        try:
+            import json
+            with open(file_path, "r", encoding="utf-8") as f:
+                tools_to_install = json.load(f)
+            
+            missing = [t for t in tools_to_install if t not in self.installed_tools]
+            if not missing:
+                self.log_browser.append("\n>> [BİLGİ] Yedek dosyasındaki tüm araçlar zaten kurulu.")
+                return
+                
+            self.log_browser.clear()
+            self.log_browser.append(f">> [PROFİL YÜKLEME] {len(missing)} yeni araç kuruluyor: {' '.join(missing)}\n")
+            cmd = ["pkexec", "pacman", "-S", "--noconfirm", "--needed"] + missing
+            self.process = QProcess(self)
+            self.process.readyReadStandardOutput.connect(self.read_pacman_output)
+            self.process.readyReadStandardError.connect(self.read_pacman_output)
+            self.process.finished.connect(lambda code, status: self.on_pacman_finished(code, missing, "Profil Kurulumu"))
+            self.process.start(cmd[0], cmd[1:])
+        except Exception as e:
+            self.log_browser.append(f"\n>> [HATA] Profil yüklenemedi: {str(e)}")
 
     
 
