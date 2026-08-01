@@ -28,7 +28,7 @@ BlackArch Linux sızma testi araçlarını aramak, incelemek, kurmak ve yönetme
 
 ```bash
 # 1. Depoyu klonlayın
-git clone [https://github.com/KULLANICI_ADIN/blackarch-manager-pro.git](https://github.com/KULLANICI_ADIN/blackarch-manager-pro.git)
+git clone https://github.com/torphiqua/blackarch-manager-pro.git
 cd blackarch-manager-pro
 
 # 2. Sanal ortam oluşturun ve PyQt6 yükleyin
